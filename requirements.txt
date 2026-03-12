@@ -1,0 +1,6 @@
+streamlit
+pandas
+openpyxl
+xlrd
+lxml
+chinese-calendar
