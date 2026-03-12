@@ -15,12 +15,12 @@ import streamlit as st
 # 网页配置
 # ============================
 st.set_page_config(
-    page_title="会计分录凭证生成系统",
+    page_title="会计分录附件生成工具",
     page_icon="🧾",
     layout="wide"
 )
 
-st.title("🧾 会计分录凭证生成系统")
+st.title("🧾 会计分录附件生成")
 st.markdown("---")
 
 
@@ -115,8 +115,8 @@ else:
     st.sidebar.info("✅ 使用内置模板\n\n• 收款收据空白模板\n• 领款凭证空白模板")
 
 st.sidebar.markdown("---")
-st.sidebar.header("⚙️ 步骤 2: 生成凭证")
-generate_button = st.sidebar.button("🚀 开始生成凭证", type="primary")
+st.sidebar.header("⚙️ 步骤 2: 生成附件")
+generate_button = st.sidebar.button("🚀 开始生成附件", type="primary")
 
 
 # ============================
