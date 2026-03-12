@@ -81,27 +81,40 @@ def get_next_workday(date):
 # ============================
 st.sidebar.header("📁 步骤 1: 上传文件")
 
-# 上传凭证文件
+# 上传会计分录文件
 entries_file = st.sidebar.file_uploader(
-    "1️⃣ 上传会计分录文件 (支持 .xls / .xlsx / XML)",
+    "上传会计分录文件 (支持 .xls / .xlsx / XML)",
     type=['xlsx', 'xls', 'xlsm', 'xml'],
     key="entries_file"
 )
 
-# 上传收款收据模板
-receipt_template = st.sidebar.file_uploader(
-    "2️⃣ 上传收款收据模板",
-    type=['xlsx', 'xls'],
-    key="receipt_template"
-)
+st.sidebar.markdown("---")
 
-# 上传领款凭证模板
-payment_template = st.sidebar.file_uploader(
-    "3️⃣ 上传领款凭证模板",
-    type=['xlsx', 'xls'],
-    key="payment_template"
-)
+# 模板选择
+st.sidebar.header("📋 模板设置")
+use_default_template = st.sidebar.checkbox("使用默认模板", value=True)
 
+receipt_template_file = None
+payment_template_file = None
+
+if not use_default_template:
+    # 上传收款收据模板
+    receipt_template_file = st.sidebar.file_uploader(
+        "上传收款收据模板",
+        type=['xlsx', 'xls'],
+        key="receipt_template"
+    )
+
+    # 上传领款凭证模板
+    payment_template_file = st.sidebar.file_uploader(
+        "上传领款凭证模板",
+        type=['xlsx', 'xls'],
+        key="payment_template"
+    )
+else:
+    st.sidebar.info("✅ 使用内置模板\n\n• 收款收据空白模板\n• 领款凭证空白模板")
+
+st.sidebar.markdown("---")
 st.sidebar.header("⚙️ 步骤 2: 生成凭证")
 generate_button = st.sidebar.button("🚀 开始生成凭证", type="primary")
 
@@ -987,21 +1000,20 @@ def process_accounting_entries(entries_file, receipt_template, payment_template,
 with st.expander("📖 使用说明", expanded=False):
     st.markdown("""
     ### 操作步骤：
-    1. 在左侧侧边栏依次上传三个文件：
-       - 会计分录文件（支持 .xls / .xlsx / XML 格式）
-       - 收款收据模板（Excel）
-       - 领款凭证模板（Excel）
-
-    2. 点击「开始生成凭证」按钮
-
-    3. 等待处理完成，系统会自动生成所有凭证文件
-
-    4. 点击「下载所有凭证文件（ZIP）」将所有文件打包下载
+    1. 在左侧侧边栏上传会计分录文件（支持 .xls / .xlsx / XML 格式）
+    2. 选择是否使用默认模板（默认勾选）
+    3. 点击「开始生成凭证」按钮
+    4. 等待处理完成，系统会自动生成所有凭证文件
+    5. 点击「下载所有凭证文件（ZIP）」将所有文件打包下载
 
     ### 日期处理说明：
     - **收款收据日期**：当月1日（如遇周末或法定节假日，自动顺延到下一个工作日）
     - **领款凭证日期**：当月15日（如遇周末或法定节假日，自动顺延到下一个工作日）
     - 系统自动识别中国法定节假日（包括调休安排）
+
+    ### 模板说明：
+    - 默认使用内置的收款收据和领款凭证模板
+    - 如需自定义模板，取消勾选"使用默认模板"并上传自定义模板
 
     ### 文件格式要求：
     - 会计分录文件应包含以下列：日期、凭证字号、摘要、科目、借方金额、贷方金额
@@ -1010,14 +1022,33 @@ with st.expander("📖 使用说明", expanded=False):
 
 # 当用户点击生成按钮时
 if generate_button:
-    # 检查是否上传了所有必要文件
+    # 检查是否上传了会计分录文件
     if not entries_file:
         st.error("❌ 请先上传会计分录文件！")
-    elif not receipt_template:
-        st.error("❌ 请先上传收款收据模板！")
-    elif not payment_template:
-        st.error("❌ 请先上传领款凭证模板！")
     else:
+        # 检查模板
+        receipt_template_path = None
+        payment_template_path = None
+
+        if use_default_template:
+            # 使用默认模板
+            receipt_template_path, payment_template_path = get_default_templates()
+
+            if not os.path.exists(receipt_template_path):
+                st.error("❌ 找不到收款收据模板文件！请确保仓库中有'收款收据空白模板.xlsx'")
+                st.stop()
+            elif not os.path.exists(payment_template_path):
+                st.error("❌ 找不到领款凭证模板文件！请确保仓库中有'领款凭证空白模板.xlsx'")
+                st.stop()
+        else:
+            # 使用上传的模板
+            if not receipt_template_file:
+                st.error("❌ 请上传收款收据模板！")
+                st.stop()
+            elif not payment_template_file:
+                st.error("❌ 请上传领款凭证模板！")
+                st.stop()
+
         # 开始处理
         st.info("🔄 正在处理中，请稍候...")
 
@@ -1026,25 +1057,31 @@ if generate_button:
         os.makedirs(temp_dir, exist_ok=True)
 
         try:
-            # 保存上传的文件到临时目录
-            # 关键修复：保留原始文件的后缀名 (例如 .xls)
-            # 这样程序才能判断是用 xlrd 还是 openpyxl 引擎
+            # 保存上传的会计分录文件
             file_ext = os.path.splitext(entries_file.name)[1]
             entries_path = os.path.join(temp_dir, f"entries{file_ext}")
 
-            receipt_path = os.path.join(temp_dir, "receipt_template.xlsx")
-            payment_path = os.path.join(temp_dir, "payment_template.xlsx")
-
             with open(entries_path, "wb") as f:
                 f.write(entries_file.getbuffer())
-            with open(receipt_path, "wb") as f:
-                f.write(receipt_template.getbuffer())
-            with open(payment_path, "wb") as f:
-                f.write(payment_template.getbuffer())
+
+            # 处理模板路径
+            if use_default_template:
+                # 使用默认模板路径
+                final_receipt_path = receipt_template_path
+                final_payment_path = payment_template_path
+            else:
+                # 保存上传的模板到临时目录
+                final_receipt_path = os.path.join(temp_dir, "receipt_template.xlsx")
+                final_payment_path = os.path.join(temp_dir, "payment_template.xlsx")
+
+                with open(final_receipt_path, "wb") as f:
+                    f.write(receipt_template_file.getbuffer())
+                with open(final_payment_path, "wb") as f:
+                    f.write(payment_template_file.getbuffer())
 
             # 调用核心处理函数
             receipt_count, payment_count, generated_files = process_accounting_entries(
-                entries_path, receipt_path, payment_path, temp_dir
+                entries_path, final_receipt_path, final_payment_path, temp_dir
             )
 
             # 显示处理结果
@@ -1090,7 +1127,8 @@ if generate_button:
             st.error(f"❌ 处理过程中出错：{str(e)}")
             import traceback
 
-            traceback.print_exc()
+            with st.expander("查看详细错误"):
+                st.code(traceback.format_exc())
 
 # 页脚
 st.markdown("---")
